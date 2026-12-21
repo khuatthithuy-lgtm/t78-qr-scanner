@@ -1,50 +1,49 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>T78 - Quét mã QR</title>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <style>
-*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Arial,sans-serif;background:#f2f6fc;color:#17365e}
-body{padding:16px}main{max-width:720px;margin:16px auto;background:#fff;padding:22px;border-radius:22px;box-shadow:0 3px 14px #0001}
-h1{font-size:27px;margin:8px 0 24px}h2{font-size:23px;margin:0 0 18px}p{font-size:18px;line-height:1.5;margin:0 0 14px}
-#cameraBox{width:100%;position:relative;background:#111;border-radius:16px;overflow:hidden;min-height:240px;aspect-ratio:4/3;display:none}
-#video{display:block;width:100%;height:100%;position:absolute;inset:0;object-fit:cover;background:#111}
-#scanFrame{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(68%,280px);aspect-ratio:1;border:4px solid #29d36b;border-radius:18px;box-shadow:0 0 0 999px #0003;pointer-events:none}
-#msg{font-weight:bold;color:#1764b5;font-size:18px;line-height:1.5;margin:16px 0;overflow-wrap:anywhere}
-button{padding:14px 20px;border:0;border-radius:10px;background:#1764b5;color:white;font-weight:bold;font-size:17px;margin:4px 8px 4px 0}
-button.secondary{background:#52657d}#canvas{display:none}
-@media(max-width:520px){body{padding:8px}main{margin:8px auto;padding:18px;border-radius:20px}h1{font-size:24px}h2{font-size:21px}#cameraBox{aspect-ratio:3/4;min-height:320px}}
+*{box-sizing:border-box}body{margin:0;padding:12px;background:#f2f6fc;color:#17365e;font-family:Arial,sans-serif}main{max-width:760px;margin:8px auto;background:#fff;border-radius:20px;padding:18px;box-shadow:0 3px 14px #0001}h1{font-size:25px;margin:8px 0 22px}h2{font-size:22px;margin:0 0 16px}p{line-height:1.5;font-size:18px}button{font-size:17px;font-weight:bold;padding:14px 18px;border:0;border-radius:10px;background:#1764b5;color:#fff;margin:6px 6px 6px 0}button.alt{background:#52657d}#stage{display:none;background:#111;width:100%;aspect-ratio:3/4;max-height:72vh;position:relative;border-radius:12px;overflow:hidden}video{width:100%;height:100%;position:absolute;inset:0;object-fit:contain;background:#111}#frame{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(70%,280px);aspect-ratio:1;border:4px solid #29d36b;border-radius:16px;box-shadow:0 0 0 999px #0003;pointer-events:none}#status{font-weight:bold;color:#1764b5;overflow-wrap:anywhere;line-height:1.5;font-size:18px}#canvas{display:none}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f5f5;padding:12px;border-radius:8px;font-size:13px}@media(max-width:520px){body{padding:8px}main{padding:16px}#stage{min-height:300px}}
 </style>
 </head>
 <body><main>
-<h1>T78 SMART LEAVE</h1>
-<h2>Quét mã QR phiếu ra/vào cổng</h2>
-<p>Cho phép truy cập camera, sau đó đưa mã QR vào khung xanh để quét.</p>
-<div id="cameraBox"><video id="video" autoplay muted playsinline webkit-playsinline></video><div id="scanFrame"></div></div>
-<canvas id="canvas"></canvas>
-<div id="msg">Đang khởi động camera…</div>
-<button id="stopBtn" onclick="stopCamera()">Tắt camera</button>
-<button class="secondary" id="switchBtn" onclick="switchCamera()" style="display:none">Đổi camera</button>
+<h1>T78 SMART LEAVE</h1><h2>Quét mã QR phiếu ra/vào cổng</h2>
+<p>Cho phép camera, sau đó đưa mã QR vào khung xanh. Giữ phiếu thẳng và đủ sáng.</p>
+<button id="start">Mở camera sau</button><button class="alt" id="switch">Đổi camera</button><button class="alt" id="stop">Tắt camera</button>
+<div id="stage"><video id="v" autoplay muted playsinline webkit-playsinline></video><div id="frame"></div></div>
+<p id="status">Đang kiểm tra thông tin trang T78 gọi máy quét…</p><pre id="details" style="display:none"></pre><canvas id="canvas"></canvas>
 </main>
 <script>
-let stream=null, running=false, sent=false, raf=0, targetOrigin='', video=document.getElementById('video'), canvas=document.getElementById('canvas'), ctx=canvas.getContext('2d',{willReadFrequently:true}), cameraFacing='environment';
-function message(t){document.getElementById('msg').textContent=t;}
-function getTarget(){const p=new URLSearchParams(location.search);const o=p.get('origin');if(!o)return '';try{return new URL(o).origin;}catch(e){return '';}}
-async function stopCamera(){running=false;if(raf)cancelAnimationFrame(raf);raf=0;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}video.srcObject=null;document.getElementById('cameraBox').style.display='none';message('Đã tắt camera.');}
-async function openCamera(facing){
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){throw new Error('Trình duyệt không hỗ trợ camera. Hãy mở trang bằng Safari/HTTPS.');}
-  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
-  // Dùng getUserMedia trực tiếp, không dùng Html5Qrcode hay facingMode trong cấu hình thư viện.
-  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720}}});
-  video.srcObject=stream;video.setAttribute('playsinline','');video.setAttribute('webkit-playsinline','');video.muted=true;
-  await new Promise((resolve,reject)=>{let timeout=setTimeout(()=>reject(new Error('Camera mở nhưng video không khởi động.')),10000);video.onloadedmetadata=()=>{clearTimeout(timeout);resolve();};});
-  await video.play();document.getElementById('cameraBox').style.display='block';running=true;message('Camera đã bật. Đưa mã QR vào khung xanh để quét.');scanLoop();
-}
-function scanLoop(){if(!running||sent)return; if(video.readyState>=2&&video.videoWidth>0&&video.videoHeight>0){canvas.width=video.videoWidth;canvas.height=video.videoHeight;ctx.drawImage(video,0,0,canvas.width,canvas.height);const image=ctx.getImageData(0,0,canvas.width,canvas.height);if(typeof jsQR==='function'){const code=jsQR(image.data,image.width,image.height,{inversionAttempts:'dontInvert'});if(code&&code.data){sendQR(code.data);return;}}}raf=requestAnimationFrame(scanLoop);}
-function sendQR(qr){if(sent)return;sent=true;running=false;if(raf)cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;message('Đã quét mã QR. Đang gửi kết quả về T78…');if(window.opener&&!window.opener.closed&&targetOrigin){window.opener.postMessage({type:'T78_QR_RESULT',qr:String(qr)},targetOrigin);message('Đã gửi mã về trang T78. Bạn có thể quay lại trang T78.');setTimeout(()=>window.close(),1200);}else{message('Đã đọc mã QR nhưng không kết nối được trang T78 mở scanner. Hãy mở scanner từ nút Quét QR trong T78.');sent=false;}}
-async function switchCamera(){cameraFacing=cameraFacing==='environment'?'user':'environment';try{message('Đang đổi camera…');await openCamera(cameraFacing);}catch(e){message('Không đổi được camera: '+(e.message||e));}}
-async function start(){targetOrigin=getTarget();if(!targetOrigin){message('Thiếu thông tin trang T78 gọi máy quét. Hãy mở scanner từ nút Quét QR trong T78.');return;}if(typeof jsQR!=='function'){message('Không tải được thư viện giải mã QR. Kiểm tra Internet rồi tải lại trang.');return;}try{message('Đang xin quyền và mở camera…');await openCamera(cameraFacing);document.getElementById('switchBtn').style.display='inline-block';}catch(e){message('Không mở được camera: '+(e.message||String(e))+' Hãy cho phép camera và mở trang bằng HTTPS.');console.error(e);}}
-start();
+const v=document.getElementById('v'),stage=document.getElementById('stage'),status=document.getElementById('status'),canvas=document.getElementById('canvas');
+const ctx=canvas.getContext('2d',{willReadFrequently:true});let stream=null,face='environment',running=false,raf=0,sent=false,targetOrigin='';
+function say(t){status.textContent=t;}
+function getTarget(){const o=new URLSearchParams(location.search).get('origin');if(!o)return '';try{return new URL(o).origin;}catch(e){return '';}}
+async function stop(){running=false;if(raf)cancelAnimationFrame(raf);raf=0;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;v.srcObject=null;stage.style.display='none';say('Camera đã tắt.');}
+async function start(){try{
+ running=false;if(raf)cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('getUserMedia không khả dụng. Hãy mở bằng Safari qua HTTPS.');
+ say('Đang xin quyền và mở camera…');
+ // Dùng đúng cấu hình getUserMedia dạng facingMode string đã chạy thành công trên trang CameraTest iPhone.
+ stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:face}});
+ v.srcObject=stream;v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');
+ stage.style.display='block';say('Đã nhận luồng camera; đang bật video…');
+ await v.play();
+ // Đợi Safari cập nhật kích thước video; không chặn việc hiển thị nếu loadedmetadata đến muộn.
+ let tries=0;while((v.videoWidth===0||v.videoHeight===0)&&tries<30){await new Promise(r=>setTimeout(r,150));tries++;}
+ if(!v.videoWidth||!v.videoHeight)throw new Error('Camera được mở nhưng video chưa có kích thước.');
+ running=true;say('Camera đang phát. Đưa mã QR vào khung xanh để quét.');scan();
+ }catch(e){say('Không mở được camera: '+e.name+' — '+e.message+'; kiểm tra quyền camera và mở bằng HTTPS.');console.error(e);}}
+function scan(){if(!running||sent)return;try{if(v.readyState>=2&&v.videoWidth>0&&v.videoHeight>0&&typeof jsQR==='function'){
+ canvas.width=v.videoWidth;canvas.height=v.videoHeight;ctx.drawImage(v,0,0,canvas.width,canvas.height);const im=ctx.getImageData(0,0,canvas.width,canvas.height);
+ const code=jsQR(im.data,im.width,im.height,{inversionAttempts:'dontInvert'});if(code&&code.data){sendQR(code.data);return;}
+ }}catch(e){console.warn('QR scan frame error',e);}raf=requestAnimationFrame(scan);}
+function sendQR(qr){if(sent)return;sent=true;running=false;if(raf)cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;v.srcObject=null;say('Đã đọc mã QR. Đang gửi kết quả về T78…');
+ if(window.opener&&!window.opener.closed&&targetOrigin){window.opener.postMessage({type:'T78_QR_RESULT',qr:String(qr)},targetOrigin);say('Đã gửi mã QR về trang T78. Quay lại trang T78 để xem kết quả.');setTimeout(()=>window.close(),1000);}
+ else{say('Đã đọc QR nhưng không kết nối được trang T78 mở scanner. Hãy mở scanner bằng nút Quét QR trong T78.');sent=false;}}
+function switchCamera(){face=face==='environment'?'user':'environment';start();}
+document.getElementById('start').onclick=start;document.getElementById('switch').onclick=switchCamera;document.getElementById('stop').onclick=stop;
+targetOrigin=getTarget();if(!targetOrigin)say('Thiếu thông tin trang T78 gọi máy quét. Hãy mở scanner từ nút Quét QR trong T78.');else if(typeof jsQR!=='function')say('Không tải được thư viện quét QR. Kiểm tra Internet rồi tải lại trang.');else start();
 </script></body></html>
