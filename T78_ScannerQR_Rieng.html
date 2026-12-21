@@ -30,7 +30,8 @@ async function start(){
   if(typeof Html5Qrcode==='undefined'){message('Không tải được thư viện QR. Hãy tải lại trang.');return;}
   scanner=new Html5Qrcode('reader');
   try{
-    await scanner.start({facingMode:{ideal:'environment'}},{fps:10,qrbox:{width:240,height:240}},async qr=>{
+    const config={fps:10,qrbox:{width:240,height:240}};
+    const khiQuetDuoc=async qr=>{
       if(done)return; done=true; await stopScan();
       message('Đã quét mã. Đang gửi kết quả về T78…');
       try{
@@ -41,7 +42,16 @@ async function start(){
           setTimeout(()=>window.close(),800);
         }else{message('Không thấy cửa sổ T78 đang mở. Hãy mở máy quét từ nút Quét QR trong T78.');done=false;}
       }catch(e){message('Không gửi được kết quả về T78: '+e.message);done=false;}
-    });
+    };
+    try{
+      await scanner.start({facingMode:'environment'},config,khiQuetDuoc);
+    }catch(loiCameraSau){
+      // Safari/iPhone hoặc trình duyệt khác có thể không nhận facingMode; thử chọn camera theo ID.
+      const cameras=await Html5Qrcode.getCameras();
+      if(!cameras||!cameras.length) throw loiCameraSau;
+      const cameraSau=cameras.find(c=>/back|rear|environment|sau/i.test(c.label))||cameras[cameras.length-1];
+      await scanner.start({deviceId:{exact:cameraSau.id}},config,khiQuetDuoc);
+    }
     message('Camera đã sẵn sàng. Hướng mã QR vào khung.');
   }catch(e){message('Không mở được camera: '+(e.message||e)+' — kiểm tra quyền camera và mở trang bằng HTTPS.');}
 }
