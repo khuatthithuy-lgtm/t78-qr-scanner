@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>T78 - Kiểm tra camera iPhone</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:16px;background:#f2f6fc;color:#17365e;font-family:Arial,sans-serif}main{max-width:760px;margin:10px auto;background:#fff;border-radius:20px;padding:20px;box-shadow:0 3px 14px #0001}h1{font-size:25px}p{line-height:1.5}button{font-size:17px;font-weight:bold;padding:14px 18px;border:0;border-radius:10px;background:#1764b5;color:#fff;margin:6px 6px 6px 0}button.alt{background:#52657d}#stage{display:none;background:#111;width:100%;min-height:240px;aspect-ratio:4/3;position:relative;border-radius:12px;overflow:hidden}video{width:100%;height:100%;position:absolute;inset:0;object-fit:contain;background:#111}#status{font-weight:bold;color:#1764b5;overflow-wrap:anywhere;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f5f5;padding:12px;border-radius:8px;font-size:14px}@media(max-width:520px){body{padding:8px}main{padding:16px}#stage{aspect-ratio:3/4;min-height:300px}}
+</style>
+</head>
+<body><main>
+<h1>T78 – Kiểm tra camera iPhone</h1>
+<p>Trang này chỉ kiểm tra camera và video, không quét QR, không kết nối hệ thống T78. Mở bằng Safari trên iPhone, nhấn nút bên dưới và chọn Cho phép.</p>
+<button id="start">Mở camera sau</button><button class="alt" id="switch">Đổi camera trước/sau</button><button class="alt" id="stop">Tắt camera</button>
+<div id="stage"><video id="v" autoplay muted playsinline webkit-playsinline></video></div>
+<p id="status">Chưa chạy kiểm tra.</p><pre id="details">Thông tin video sẽ hiện tại đây.</pre>
+</main>
+<script>
+const v=document.getElementById('v'),stage=document.getElementById('stage'),status=document.getElementById('status'),details=document.getElementById('details');let stream=null,face='environment';
+function report(){details.textContent='videoWidth: '+v.videoWidth+'\nvideoHeight: '+v.videoHeight+'\nreadyState: '+v.readyState+' (0=HAVE_NOTHING, 1=metadata, 2=current data, 3=future data, 4=enough data)\npaused: '+v.paused+'\nmuted: '+v.muted+'\ncurrentTime: '+v.currentTime+'\nnetworkState: '+v.networkState+'\nvisibilityState: '+document.visibilityState+'\nmediaDevices: '+!!(navigator.mediaDevices)+'\ngetUserMedia: '+!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)+'\nsecureContext: '+window.isSecureContext;}
+async function stop(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;v.srcObject=null;stage.style.display='none';status.textContent='Camera đã tắt.';report();}
+async function start(){try{status.textContent='Đang xin quyền camera…';if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('getUserMedia không khả dụng. Hãy mở trong Safari qua HTTPS, không mở trong trình xem nhúng.');if(stream)stream.getTracks().forEach(t=>t.stop());stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:face}});v.srcObject=stream;v.muted=true;v.playsInline=true;stage.style.display='block';status.textContent='Đã nhận luồng camera; chờ video hiển thị…';report();const playResult=await v.play();status.textContent='video.play() thành công. Kiểm tra hình camera và thông số bên dưới.';report();v.addEventListener('loadedmetadata',report);v.addEventListener('playing',()=>{status.textContent='Video đang phát. Nếu vùng video vẫn đen/trắng, chụp màn hình và gửi kèm thông số bên dưới.';report();},{once:true});}catch(e){status.textContent='Lỗi: '+e.name+' — '+e.message;details.textContent='secureContext: '+window.isSecureContext+'\nURL: '+location.href;console.error(e);}}
+document.getElementById('start').onclick=start;document.getElementById('stop').onclick=stop;document.getElementById('switch').onclick=()=>{face=face==='environment'?'user':'environment';start();};document.addEventListener('visibilitychange',report);
+</script></body></html>
